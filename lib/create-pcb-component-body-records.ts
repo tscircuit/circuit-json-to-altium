@@ -29,12 +29,12 @@ export function createPcbComponentBodyRecords({
   componentIndex,
 }: CreatePcbComponentBodyRecordsInput): string[] {
   const boardThicknessMm = getBoardThicknessMm(circuitJson)
+  const pcbComponents = byType(circuitJson, "pcb_component")
   const records: string[] = []
 
   for (const cadComponent of byType(circuitJson, "cad_component")) {
-    const altiumComponentIndex = componentIndex.get(
-      asString(cadComponent.pcb_component_id),
-    )
+    const pcbComponentId = asString(cadComponent.pcb_component_id)
+    const altiumComponentIndex = componentIndex.get(pcbComponentId)
     if (altiumComponentIndex === undefined) continue
 
     const position = asPoint3(cadComponent.position)
@@ -42,7 +42,14 @@ export function createPcbComponentBodyRecords({
     if (!position || !size) continue
     assertValidBodySize(size, asString(cadComponent.cad_component_id))
 
-    const layer = getCadComponentLayer(cadComponent)
+    const pcbComponent = pcbComponents.find(
+      (component) => asString(component.pcb_component_id) === pcbComponentId,
+    )
+    const layer = getCadComponentLayer(
+      asString(cadComponent.layer).trim()
+        ? cadComponent
+        : { ...cadComponent, layer: pcbComponent?.layer },
+    )
     const bodyOutline = createBodyOutline({
       position,
       rotationDegrees: getCadComponentRotationDegrees(cadComponent),
