@@ -2,10 +2,9 @@ import type { SchematicWireSegment } from "./normalize-schematic-wire-segments"
 import type { Point } from "./types"
 
 const TOLERANCE = 0.00001
+const DIRECTION_TOLERANCE = 1e-6
 
-type SchematicJunctionPointKey = string
-
-function pointsEqual(a: Point, b: Point): boolean {
+export function schematicJunctionPointsEqual(a: Point, b: Point): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y) <= TOLERANCE
 }
 
@@ -35,30 +34,43 @@ export function getSchematicConnectionJunctions({
   segments: SchematicWireSegment[]
   terminals?: Point[]
 }): Point[] {
-  const candidates = new Map<SchematicJunctionPointKey, Point>()
+  const candidates: Point[] = []
   for (const point of [
     ...segments.flatMap(({ from, to }) => [from, to]),
     ...terminals,
   ]) {
-    candidates.set(`${point.x.toFixed(5)}:${point.y.toFixed(5)}`, point)
+    const existingIndex = candidates.findIndex((candidate) =>
+      schematicJunctionPointsEqual(candidate, point),
+    )
+    if (existingIndex === -1) candidates.push(point)
+    else candidates[existingIndex] = point
   }
-  return [...candidates.values()].filter((point) => {
+  return candidates.filter((point) => {
     const terminalCount = terminals.filter((terminal) =>
-      pointsEqual(terminal, point),
+      schematicJunctionPointsEqual(terminal, point),
     ).length
-    const directions = new Set<string>()
+    const directions: Point[] = []
     for (const segment of segments) {
       if (!containsPoint(segment, point)) continue
       for (const end of [segment.from, segment.to]) {
-        if (pointsEqual(end, point)) continue
+        if (schematicJunctionPointsEqual(end, point)) continue
         const dx = end.x - point.x
         const dy = end.y - point.y
         const length = Math.hypot(dx, dy)
-        directions.add(
-          `${(dx / length).toFixed(8)}:${(dy / length).toFixed(8)}`,
-        )
+        const unitDirection = { x: dx / length, y: dy / length }
+        if (
+          !directions.some(
+            (direction) =>
+              Math.hypot(
+                direction.x - unitDirection.x,
+                direction.y - unitDirection.y,
+              ) <= DIRECTION_TOLERANCE,
+          )
+        ) {
+          directions.push(unitDirection)
+        }
       }
     }
-    return directions.size > 0 && directions.size + terminalCount >= 3
+    return directions.length > 0 && directions.length + terminalCount >= 3
   })
 }
