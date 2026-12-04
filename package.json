@@ -28,7 +28,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "altiumts": "^0.0.97",
+    "altiumts": "github:tscircuit/altiumts#3998043452c6f338a7ddf3541a561f5da6417668",
     "cfb": "^1.2.2",
     "circuit-json": "^0.0.480",
     "color-string": "2.1.4",
@@ -43,5 +43,6 @@
     "circuit-to-svg": "^0.0.403",
     "tscircuit": "^0.0.2352",
     "typescript": "^5.9.3"
-  }
+  },
+  "trustedDependencies": ["altiumts"]
 }

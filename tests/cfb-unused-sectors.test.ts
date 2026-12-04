@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import JSZip from "jszip"
 import { CircuitJsonToAltiumConverter } from "../lib"
 import { board, type CircuitElement } from "./fixtures"
 import {
@@ -63,7 +64,7 @@ function convert(elements: CircuitElement[]) {
 
 for (const { name, elements } of cases) {
   for (const table of ["FAT", "MiniFAT"] as const) {
-    test.failing(`${name} PcbDoc leaves unused ${table} entries FREESECT`, () => {
+    test(`${name} PcbDoc leaves unused ${table} entries FREESECT`, () => {
       const allocation = readCompoundFileAllocation(
         convert(elements).pcb.content,
       )
@@ -78,7 +79,7 @@ for (const { name, elements } of cases) {
 }
 
 for (const table of ["FAT", "MiniFAT"] as const) {
-  test.failing(`outline-only SchDoc leaves unused ${table} entries FREESECT`, () => {
+  test(`outline-only SchDoc leaves unused ${table} entries FREESECT`, () => {
     const output = convert(outline)
     expect(output.schematics).toHaveLength(1)
     const allocation = readCompoundFileAllocation(output.schematics[0]!.content)
@@ -96,4 +97,27 @@ test("snapshots actual FAT and MiniFAT allocation in both outline-only documents
   await expect(
     renderCompoundFileAllocation([output.pcb, ...output.schematics]),
   ).toMatchSvgSnapshot(import.meta.path)
+})
+
+test("exports valid compound files in ZIPs", async () => {
+  const converter = new CircuitJsonToAltiumConverter([
+    board({ width: 50, height: 30 }),
+  ])
+  converter.runUntilFinished()
+  const zip = await JSZip.loadAsync(await converter.getOutputZip())
+  const documents = Object.values(zip.files).filter((file) =>
+    /\.(PcbDoc|SchDoc)$/u.test(file.name),
+  )
+  expect(documents).toHaveLength(2)
+  for (const document of documents) {
+    const allocation = readCompoundFileAllocation(
+      await document.async("uint8array"),
+    )
+    expect([...new Set(allocation.fat.slice(allocation.sectorCount))]).toEqual([
+      FREESECT,
+    ])
+    expect([
+      ...new Set(allocation.miniFat.slice(allocation.miniSectorCount)),
+    ]).toEqual([FREESECT])
+  }
 })
