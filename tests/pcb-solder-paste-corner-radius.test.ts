@@ -60,7 +60,7 @@ beforeAll(async () => {
   await expect(comparison).toMatchSvgSnapshot(import.meta.path)
 })
 
-test.failing("explicit rounded paste survives native Altium binary export on both sides", () => {
+test("explicit rounded paste survives native Altium binary export on both sides", () => {
   const regions = pcb.getRecordsByKind("Region")
   expect(regions.map((region) => region.getDecoded("LAYER"))).toEqual([
     "TOPPASTE",
