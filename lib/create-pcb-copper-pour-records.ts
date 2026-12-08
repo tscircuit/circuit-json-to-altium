@@ -5,7 +5,13 @@ import {
 } from "circuit-json"
 import { applyToPoint, compose, rotate, translate } from "transformation-matrix"
 import type { PcbNetEntry } from "./create-pcb-net-entries"
-import { asNumber, asString, formatMil, pointsEqual } from "./format"
+import {
+  asNumber,
+  asString,
+  formatMil,
+  isCircuitElement,
+  pointsEqual,
+} from "./format"
 import type {
   CircuitElement,
   PcbComponentId,
@@ -45,9 +51,21 @@ export function createPcbCopperPourRecords({
   )
   const copperPours = circuitJson.flatMap((element) => {
     if (element.type !== "pcb_copper_pour") return []
+    const normalizedElement =
+      element.shape === "brep" &&
+      isCircuitElement(element.brep_shape) &&
+      element.brep_shape.inner_rings === undefined
+        ? {
+            ...element,
+            brep_shape: {
+              ...element.brep_shape,
+              inner_rings: [],
+            },
+          }
+        : element
     return [
       {
-        copperPour: pcb_copper_pour.parse(element),
+        copperPour: pcb_copper_pour.parse(normalizedElement),
         polygonId: getAltiumPolygonId(element.altium_polygon_id),
         polygonRole: getAltiumPolygonRole(element.altium_polygon_role),
         polygonCutoutCount: Math.max(
@@ -203,7 +221,7 @@ function getCopperPourRings(copperPour: PcbCopperPour): CopperPourRings {
     return { innerRings: [], outerRing: closeRing(copperPour.points) }
   }
   return {
-    innerRings: copperPour.brep_shape.inner_rings.map((ring) =>
+    innerRings: (copperPour.brep_shape.inner_rings ?? []).map((ring) =>
       removeClosingPoint(flattenBulgedRing(ring.vertices)),
     ),
     outerRing: closeRing(
@@ -231,7 +249,10 @@ function getRotatedRectPoints(
 
 function flattenBulgedRing(vertices: PointWithBulge[]): Point[] {
   const ring = removeClosingPoint(vertices)
-  if (ring.length < 3) {
+  const hasBulgedSegment = ring.some(
+    (vertex) => Math.abs(vertex.bulge ?? 0) >= 1e-12,
+  )
+  if (ring.length < (hasBulgedSegment ? 2 : 3)) {
     throw new Error("A PCB copper pour ring requires at least three vertices")
   }
   const points: Point[] = []
