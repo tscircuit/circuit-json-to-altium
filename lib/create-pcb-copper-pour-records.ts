@@ -111,6 +111,7 @@ export function createPcbCopperPourRecords({
           altiumComponentIndex,
           innerRings: altiumRings.innerRings,
           layer,
+          net,
           outerRing: altiumRings.outerRing,
         }),
       )
