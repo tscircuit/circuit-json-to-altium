@@ -4,14 +4,13 @@ import {
   parseAltiumSchDoc,
 } from "altiumts"
 import { createAltiumSchematicCoordinateFields } from "./create-altium-schematic-coordinate-fields"
-import { getSchematicConnectionJunctions } from "./get-schematic-connection-junctions"
+import {
+  getSchematicConnectionJunctions,
+  schematicJunctionPointsEqual,
+} from "./get-schematic-connection-junctions"
 import { normalizeSchematicDocumentWires } from "./normalize-schematic-document-wires"
 import type { SchematicWireSegment } from "./normalize-schematic-wire-segments"
 import type { Point } from "./types"
-
-function pointKey(point: Point): string {
-  return `${point.x.toFixed(5)}:${point.y.toFixed(5)}`
-}
 
 /** Include junctions introduced by the exported power ports and label leaders.
  * Locked native records retain their wire color when Altium recompiles the sheet.
@@ -36,7 +35,7 @@ export function appendSchematicConnectionJunctions(
     if (pin.getBoolean("ISHIDDEN") || (flags & 4) !== 0 || !pin.position)
       continue
     const orientation = flags & 3
-    const length = pin.getNumber("PINLENGTH") ?? 10
+    const length = pin.pinLengthSchematicUnits ?? 10
     terminals.push({
       x:
         pin.position.x +
@@ -46,20 +45,21 @@ export function appendSchematicConnectionJunctions(
         (orientation === 1 ? length : orientation === 3 ? -length : 0),
     })
   }
-  const existing = new Set(
-    document.records
-      .filter(
-        (record): record is AltiumSchJunctionRecord =>
-          record instanceof AltiumSchJunctionRecord,
-      )
-      .flatMap((record) =>
-        record.position ? [pointKey(record.position)] : [],
-      ),
-  )
+  const existing = document.records
+    .filter(
+      (record): record is AltiumSchJunctionRecord =>
+        record instanceof AltiumSchJunctionRecord,
+    )
+    .flatMap((record) => (record.position ? [record.position] : []))
   const points = getSchematicConnectionJunctions({
     segments,
     terminals,
-  }).filter((point) => !existing.has(pointKey(point)))
+  }).filter(
+    (point) =>
+      !existing.some((junction) =>
+        schematicJunctionPointsEqual(junction, point),
+      ),
+  )
   const records = points.map((point, index) => [
     "RECORD=29",
     "OWNERPARTID=-1",
