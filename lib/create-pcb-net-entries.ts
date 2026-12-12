@@ -168,20 +168,32 @@ export const createPcbNetEntries = (
     }
 
     const index = netEntries.length
-    const basePcbNetName =
+    const explicitPcbNetName =
       sourceNetIds
         .map((sourceNetId) => pcbNetNameBySourceNetId.get(sourceNetId))
-        .find(Boolean) ||
-      tracePcbNetName ||
-      `Net-${index + 1}`
-    netEntries.push({
-      index,
-      name: getUniquePcbNetName({
-        basePcbNetName,
+        .find(Boolean) || tracePcbNetName
+    let resolvedNetName: PcbNetName
+    if (explicitPcbNetName) {
+      resolvedNetName = getUniquePcbNetName({
+        basePcbNetName: explicitPcbNetName,
         useCountByPcbNetName,
         usedNames,
         reservedNames,
-      }),
+      })
+    } else {
+      let fallbackIndex = index + 1
+      resolvedNetName = `Net-${fallbackIndex}`
+      while (
+        usedNames.has(resolvedNetName) ||
+        reservedNames.has(resolvedNetName)
+      ) {
+        resolvedNetName = `Net-${++fallbackIndex}`
+      }
+      usedNames.add(resolvedNetName)
+    }
+    netEntries.push({
+      index,
+      name: resolvedNetName,
       sourceNetIds,
       sourcePortIds,
       traceIds: traces.map(
