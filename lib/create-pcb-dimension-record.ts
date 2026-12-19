@@ -3,6 +3,8 @@ import type {
   PcbNoteDimension,
 } from "circuit-json"
 import {
+  asNumber,
+  asPositiveNumber,
   formatMil,
   formatNumber,
   MILLIMETERS_TO_MILS,
@@ -26,7 +28,7 @@ export function createPcbDimensionRecord({
   const deltaX = dimension.to.x - dimension.from.x
   const deltaY = dimension.to.y - dimension.from.y
   const measuredDistanceMm = Math.hypot(deltaX, deltaY)
-  if (measuredDistanceMm === 0) {
+  if (!Number.isFinite(measuredDistanceMm) || measuredDistanceMm === 0) {
     throw new Error("A PCB dimension requires distinct from and to points")
   }
   const offsetDirection = getNormalizedOffsetDirection({
@@ -35,7 +37,10 @@ export function createPcbDimensionRecord({
     offsetDirection: dimension.offset_direction,
   })
   const legacyOffsetMm = "offset" in dimension ? dimension.offset : undefined
-  const offsetDistanceMm = dimension.offset_distance ?? legacyOffsetMm ?? 0
+  const offsetDistanceMm = asNumber(
+    dimension.offset_distance ?? legacyOffsetMm,
+    0,
+  )
   const circuitLineStart = {
     x: dimension.from.x + offsetDirection.x * offsetDistanceMm,
     y: dimension.from.y + offsetDirection.y * offsetDistanceMm,
@@ -52,8 +57,8 @@ export function createPcbDimensionRecord({
     x: (altiumLineStart.x + altiumLineEnd.x) / 2,
     y: (altiumLineStart.y + altiumLineEnd.y) / 2,
   }
-  const fontSizeMm = dimension.font_size
-  const arrowSizeMm = dimension.arrow_size
+  const fontSizeMm = asPositiveNumber(dimension.font_size, 1)
+  const arrowSizeMm = asPositiveNumber(dimension.arrow_size, 1)
 
   return [
     "|RECORD=Dimension",
@@ -104,7 +109,7 @@ function getNormalizedOffsetDirection({
 }): Point {
   const direction = offsetDirection ?? { x: -deltaY, y: deltaX }
   const directionLength = Math.hypot(direction.x, direction.y)
-  if (directionLength === 0) {
+  if (!Number.isFinite(directionLength) || directionLength === 0) {
     throw new Error("A PCB dimension offset direction cannot be zero")
   }
   return {

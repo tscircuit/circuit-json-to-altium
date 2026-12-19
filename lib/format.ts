@@ -45,8 +45,11 @@ export const sanitizeFilename = (filename: string): string => {
     .replace(/[^a-z0-9._-]+/giu, "-")
     .replace(/^[.-]+|[.-]+$/gu, "")
     .slice(0, 80)
+    .replace(/[.-]+$/gu, "")
   if (!sanitizedFilename) return "board"
-  if (/^(?:aux|con|nul|prn|com[1-9]|lpt[1-9])$/iu.test(sanitizedFilename)) {
+  if (
+    /^(?:aux|con|nul|prn|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(sanitizedFilename)
+  ) {
     return `board-${sanitizedFilename}`
   }
   return sanitizedFilename
